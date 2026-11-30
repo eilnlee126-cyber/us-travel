@@ -561,7 +561,7 @@
 
         <div class="bt-grand">
             <span class="k">✅ 확정 지출 합계</span>
-            <span class="v" id="idx-total">약 ₩13,300,384<small>+ $215.12</small></span>
+            <span class="v" id="idx-total">약 ₩13,300,384<small>+ $215.12 + €275.64</small></span>
         </div>
         <div class="bt-bar" aria-hidden="true">
             <span data-bar="ca" style="width:23.2%; background:#f5577c;"></span>
@@ -569,7 +569,7 @@
             <span data-bar="ga" style="width:16.6%; background:#f08a4b;"></span>
             <span data-bar="ny" style="width:50.4%; background:#3b6fe0;"></span>
         </div>
-        <p class="bt-sub" id="idx-total-detail">달러 결제는 환율을 불러오면 원화로 합쳐져요.</p>
+        <p class="bt-sub" id="idx-total-detail">달러·유로 결제는 환율을 불러오면 원화로 합쳐져요.</p>
 
         <details class="bt-state" data-state="ca">
             <summary><span class="n"><i style="background:#f5577c;"></i>🌴 캘리포니아 · LA</span><span class="t" data-total>₩3,083,599</span></summary>
@@ -586,9 +586,10 @@
         </details>
 
         <details class="bt-state" data-state="ga">
-            <summary><span class="n"><i style="background:#f08a4b;"></i>🍑 조지아 · 애틀란타</span><span class="t" data-total>₩2,211,459</span></summary>
+            <summary><span class="n"><i style="background:#f08a4b;"></i>🍑 조지아 · 애틀란타</span><span class="t" data-total>₩2,211,459<small>+ €275.64</small></span></summary>
             <div class="bt-item" data-krw="760032"><div><div class="k">✈️ 라스베이거스 → 애틀란타</div><div class="d">12/10 · 델타 DL466 · 2인</div></div><div class="v">₩760,032</div></div>
             <div class="bt-item" data-krw="1451427"><div><div class="k">🏠 Buckhead Airbnb</div><div class="d">6박 · 1306호</div></div><div class="v">₩1,451,427</div></div>
+            <div class="bt-item" data-eur="275.64"><div><div class="k">🚗 렌트카 THRIFTY</div><div class="d">12/10–12/16 · Jeep Compass급</div></div><div class="v">€275.64<small data-krw-of-fx></small></div></div>
         </details>
 
         <details class="bt-state" data-state="ny">
@@ -750,21 +751,28 @@ const db = getFirestore(app);
     const HOTEL_USD = 996.72;
     const fmt = n => n.toLocaleString('ko-KR');
 
-    // 예산 트래커: 각 주의 .bt-item(data-krw / data-usd)을 합산하고, 달러는 오늘 환율로 원화 환산
-    function renderBudget(rate) {
+    // 예산 트래커: 각 주의 .bt-item(data-krw / data-usd / data-eur)을 합산하고,
+    // 달러·유로는 오늘 환율로 원화 환산. rate = 1달러당 원, eurPerUsd = 1달러당 유로
+    function renderBudget(rate, eurPerUsd) {
         const states = [...document.querySelectorAll('.bt-state')];
         if (!states.length) return;
-        let grand = 0, grandUsd = 0;
+        const krwPerEur = eurPerUsd ? rate / eurPerUsd : 0;
+        let grand = 0, grandUsd = 0, grandEur = 0;
         const sums = states.map(state => {
-            let krw = 0, usd = 0;
+            let krw = 0, usd = 0, eur = 0;
             state.querySelectorAll('.bt-item').forEach(item => {
                 krw += Number(item.dataset.krw || 0);
                 const itemUsd = Number(item.dataset.usd || 0);
+                const itemEur = Number(item.dataset.eur || 0);
                 usd += itemUsd;
+                eur += itemEur;
                 const note = item.querySelector('[data-krw-of-usd]');
                 if (note && itemUsd) note.textContent = '≈ ₩' + fmt(Math.round(itemUsd * rate));
+                const fxNote = item.querySelector('[data-krw-of-fx]');
+                if (fxNote && itemEur && krwPerEur) fxNote.textContent = '≈ ₩' + fmt(Math.round(itemEur * krwPerEur));
             });
-            const total = krw + Math.round(usd * rate);
+            grandEur += eur;
+            const total = krw + Math.round(usd * rate) + (krwPerEur ? Math.round(eur * krwPerEur) : 0);
             const totalEl = state.querySelector('[data-total]');
             if (totalEl) totalEl.textContent = '₩' + fmt(total);
             grand += total;
@@ -778,7 +786,9 @@ const db = getFirestore(app);
         const totalEl = document.getElementById('idx-total');
         if (totalEl) totalEl.textContent = '약 ₩' + fmt(grand);
         const detailEl = document.getElementById('idx-total-detail');
-        if (detailEl) detailEl.textContent = '달러 결제 $' + grandUsd.toFixed(2) + '는 오늘 환율 $1 = ₩' + fmt(Math.round(rate)) + ' 기준으로 합산했어요.';
+        let detail = '달러 결제 $' + grandUsd.toFixed(2) + ' ($1 = ₩' + fmt(Math.round(rate)) + ')';
+        if (grandEur && krwPerEur) detail += ' · 유로 결제 €' + grandEur.toFixed(2) + ' (€1 = ₩' + fmt(Math.round(krwPerEur)) + ')';
+        if (detailEl) detailEl.textContent = detail + ' · 오늘 환율 기준으로 합산했어요.';
     }
 
     function todayKey() {
@@ -855,7 +865,7 @@ const db = getFirestore(app);
             const rate = data.rates.KRW;
             const today = todayKey();
 
-            renderBudget(rate);
+            renderBudget(rate, data.rates.EUR);
 
             await saveRate(today, rate);
             const hist = await getHistory();

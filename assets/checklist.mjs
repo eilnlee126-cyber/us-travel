@@ -32,7 +32,7 @@ const categories = [
                 label: '🍑 Atlanta', color: '#4facfe',
                 items: [
                     { id: 'at1', text: '애틀란타 숙소 예약' },
-                    { id: 'at2', text: '애틀란타 렌트카 예약 (THRIFTY · Jeep Compass급)', link: 'atlanta/index.html#atl-car' },
+                    { id: 'at2', text: '애틀란타 렌트카 예약 (THRIFTY · Buick Encore급)', link: 'atlanta/index.html#atl-car' },
                 ]
             },
             {

@@ -28,6 +28,17 @@
         .tip-card h3 { font-size: 1.1rem; margin-bottom: 12px; display: flex; align-items: center; gap: 8px; }
         .tip-card ul { padding-left: 20px; }
         .tip-card li { padding: 5px 0; font-size: 0.9rem; }
+        .tip-rows { display: grid; grid-template-columns: auto 1fr; gap: 10px 16px; font-size: 1rem; align-items: baseline; }
+        .tip-rows dt { color: #666; white-space: nowrap; }
+        .tip-rows dd { font-weight: 700; color: #222; word-break: break-all; }
+        .tip-mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace !important; font-weight: 800; letter-spacing: 0.3px; }
+        .tip-note { margin-top: 14px; background: #fff4d6; color: #6b4700; border-radius: 12px; padding: 11px 14px; font-size: 0.95rem; line-height: 1.55; }
+        .cash-row { display: flex; justify-content: space-between; align-items: center; padding: 12px 0; border-top: 1px solid #eee; font-size: 1rem; }
+        .cash-row:first-of-type { border-top: none; }
+        .cash-row .who { color: #333; }
+        .cash-row .who small { display: block; font-size: 0.85rem; color: #888; }
+        .cash-row .amt { font-weight: 800; color: #222; font-variant-numeric: tabular-nums; }
+        .cash-total { display: flex; justify-content: space-between; align-items: center; margin-top: 6px; padding-top: 14px; border-top: 2px solid #222; font-size: 1.1rem; font-weight: 900; color: #15181f; }
         .footer { text-align: center; padding: 50px 20px; color: #bbb; }
         .footer .big-emoji { font-size: 3rem; margin-bottom: 12px; }
         .scroll-btns { position: fixed; bottom: 24px; right: 24px; display: flex; flex-direction: column; gap: 10px; z-index: 999; }
@@ -72,6 +83,24 @@
             <a class="nav-tab" data-tab="tipcalc" href="tipcalc.html">💰 팁 계산기</a>
             <a class="nav-tab" data-tab="expenses" href="expenses/index.html">🧾 여행 가계부</a>
         </div>
+    </div>
+
+    <div class="tip-card" id="travel-insurance">
+        <h3>🛡️ 여행자 보험</h3>
+        <dl class="tip-rows">
+            <dt>보험사</dt><dd>카카오손해보험</dd>
+            <dt>증권번호</dt><dd class="tip-mono">FA20260002134956</dd>
+        </dl>
+        <p class="tip-note">💬 가입 완료 문자가 카카오톡에 와 있어요. 보장 내용이나 사고 접수가 필요하면 카카오톡을 참고하세요.</p>
+    </div>
+
+    <div class="tip-card" id="travel-cash">
+        <h3>💵 여행 현금 (달러)</h3>
+        <div class="cash-row"><span class="who">언니 / 오빠</span><span class="amt">$500</span></div>
+        <div class="cash-row"><span class="who">나</span><span class="amt">$300</span></div>
+        <div class="cash-row"><span class="who">어머니</span><span class="amt">$125</span></div>
+        <div class="cash-row"><span class="who">환전<small>신한은행</small></span><span class="amt">$500</span></div>
+        <div class="cash-total"><span>합계</span><span>$1,425</span></div>
     </div>
 
     <div class="tip-card" id="checklist-card">

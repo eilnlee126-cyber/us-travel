@@ -104,6 +104,20 @@ textarea { resize: vertical; }
 .tip-presets { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 16px; font-size: .75rem; }
 .tip-presets button { background: #f3f1fa; border: 1px solid #e7e2f1; padding: 8px 12px; border-radius: 10px; color: #514786; min-height: 44px; }
 .note-label { margin-top: 18px; }
+.photo-field { margin: 22px 0 0; padding: 0; border: 0; min-inline-size: 0; }
+.photo-field legend { font-size: 1rem; font-weight: 600; margin-bottom: 10px; }
+#photo-count { color: #686377; font-size: .875rem; margin-left: 8px; }
+.photo-buttons { display: flex; flex-wrap: wrap; gap: 8px; }
+.photo-hint { font-size: .875rem; color: #686377; margin: 10px 0; }
+.photo-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.photo-card { min-width: 0; }
+.photo-thumbnail { display: block; border: 1px solid #dcd8e5; border-radius: 10px; padding: 0; overflow: hidden; background: #f3f1fa; width: 100%; }
+.photo-thumbnail img { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; }
+.photo-remove { width: 100%; min-height: 44px; margin-top: 4px; border: 0; border-radius: 8px; background: #fff0f1; color: #a33243; font-size: .875rem; }
+.expense-photos { padding: 0 12px 12px; }
+.expense-photos .photo-thumbnail { max-width: 110px; }
+.photo-viewer { width: min(1000px, calc(100% - 28px)); }
+.photo-viewer img { display: block; width: 100%; max-height: 75dvh; object-fit: contain; }
 .form-total { display: flex; justify-content: space-between; gap: 12px; background: #f3f1fa; border-radius: 12px; padding: 14px; margin: 20px 0; align-items: center; font-size: .86rem; }
 .form-total output { font-size: 1.35rem; font-weight: 800; color: #514786; }
 .dialog-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 20px; }

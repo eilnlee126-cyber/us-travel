@@ -68,6 +68,19 @@
             <div class="tip-presets" aria-label="팁 빠른 계산"><span>팁 빠르게</span><button type="button" data-tip="0">없음</button><button type="button" data-tip="15">15%</button><button type="button" data-tip="18">18%</button><button type="button" data-tip="20">20%</button></div>
             <p class="field-hint">% 버튼은 입력한 Price 기준으로 계산해요. 실제 지불한 팁으로 수정할 수 있어요.</p>
             <label class="note-label">메모 <span class="field-hint">선택</span><textarea id="expense-note" name="note" rows="2" maxlength="1000" placeholder="무엇을 샀는지, 누가 결제했는지 등"></textarea></label>
+            <fieldset class="photo-field">
+                <legend>사진 · 영수증 <span id="photo-count">0 / 5</span></legend>
+                <div class="photo-buttons">
+                    <button id="choose-photos" type="button" class="button secondary">사진 추가</button>
+                    <button id="take-photo" type="button" class="button secondary">사진 촬영</button>
+                </div>
+                <input id="expense-photos" type="file" accept="image/*" multiple hidden>
+                <input id="expense-camera" type="file" accept="image/*" capture="environment" hidden>
+                <p class="photo-hint">최대 5장 · 사진은 이 기기의 브라우저에만 저장돼요. 다른 기기에는 공유되지 않으며, 사이트 데이터를 지우면 삭제돼요.</p>
+                <p id="photo-status" class="photo-hint" role="status" aria-live="polite"></p>
+                <p id="photo-error" class="form-error" role="alert" hidden></p>
+                <div id="photo-previews" class="photo-grid"></div>
+            </fieldset>
             <div class="form-total"><span>팁 포함 합계</span><output id="form-total">$0.00</output></div>
             <p id="form-error" role="alert" class="form-error" hidden></p>
             <div class="dialog-actions"><button type="button" id="delete-expense" class="button danger" hidden>삭제</button><button type="button" id="cancel-expense" class="button secondary">취소</button><button type="submit" id="save-expense" class="button primary">저장</button></div>
@@ -79,6 +92,11 @@
         <p id="delete-description"></p>
         <p id="delete-error" class="form-error" role="alert" hidden></p>
         <div class="dialog-actions"><button type="button" id="cancel-delete" class="button secondary">취소</button><button type="button" id="confirm-delete" class="button danger-solid">삭제</button></div>
+    </dialog>
+
+    <dialog id="photo-dialog" class="photo-viewer" aria-labelledby="photo-title">
+        <div class="dialog-heading"><h2 id="photo-title">첨부 사진</h2><button id="close-photo" type="button" class="icon-button" aria-label="사진 닫기">×</button></div>
+        <img id="photo-full" alt="첨부 사진">
     </dialog>
 </body>
 </html>

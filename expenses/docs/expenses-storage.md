@@ -10,6 +10,26 @@ without that field remain readable and display 결제수단 미지정 until edit
 
 ## Persistence and sharing
 
+### Expense photos
+
+- New and existing expenses support up to five photos via the photo picker or
+  mobile rear-camera capture input. Thumbnails open a larger image viewer.
+- Photos are local to this browser and origin, in the IndexedDB database
+  `us-travel-expense-photos-v1`, keyed by expense ID. They are not uploaded to
+  Firebase, committed to this repository, or shared between devices. The form
+  explains this and that clearing site data removes them.
+- Images are re-encoded as JPEG, with a longest edge of at most 1600 pixels and
+  approximately 900 KB per photo. Inputs over 25 MB and unsupported images are
+  rejected without changing the draft.
+- Cancelling edits leaves saved photos intact. Save commits photos before the
+  expense write; expense-write failures attempt to restore the old photos and
+  retain the draft. Storage failures are shown without claiming success.
+  Deleting an expense removes its local photos. Remote financial updates do not
+  overwrite local photos. Photo data never enlarges Firestore documents or the
+  existing localStorage ledger/outbox.
+
+### Financial records
+
 - Local records and an outbox are stored under `us-travel-expenses-2026-v1` in
   localStorage. Reloading preserves entries, edits, and deletions. Clearing site
   data can remove entries that have not reached shared storage.
@@ -88,3 +108,10 @@ presets, opening details, moving/editing records, cancellation/deletion, reload,
 failed shared access, reconnecting, safe merchant text rendering, and failed
 localStorage writes. No real browser layout or production shared write was
 verified in this environment.
+
+Photo verification additionally used a real browser with the local preview:
+attach and save a repository test image, reload and view its thumbnail, enlarge
+it, remove and cancel (original preserved), then remove and save followed by
+another reload (photo absent, expense total unchanged). No production records
+were created. Physical iPhone camera/HEIC handling and quota failure were not
+exercised.

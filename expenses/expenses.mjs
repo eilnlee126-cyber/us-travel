@@ -1,5 +1,6 @@
 import { CITIES, CATEGORIES, STORAGE_KEY, money, parseMoney, validDate, emptyState, decodeState,
     activeEntries, totals, queueEntry, applyRemote, acknowledge } from './expenses-core.mjs';
+import { MAX_PHOTOS, readPhotos, writePhotos, preparePhoto } from './expenses-photos.mjs';
 
 const $ = id => document.getElementById(id);
 const form = $('expense-form');
@@ -15,6 +16,97 @@ let connectionError = false;
 let starting = false;
 let storageBlocked = false;
 const inFlight = new Set();
+let draftPhotos = [];
+let originalPhotos = [];
+let photosChanged = false;
+let photosBusy = false;
+let saving = false;
+let formSession = 0;
+let photoSource = null;
+
+function showPhoto(photo, trigger) {
+    photoSource = trigger;
+    $('photo-full').src = photo.data;
+    $('photo-full').alt = photo.name || '첨부 사진';
+    $('photo-dialog').showModal();
+}
+
+function photoButton(photo, number) {
+    const button = element('button', 'photo-thumbnail');
+    button.type = 'button';
+    button.setAttribute('aria-label', `사진 ${number} 크게 보기`);
+    const image = element('img');
+    image.src = photo.data;
+    image.alt = photo.name || `첨부 사진 ${number}`;
+    image.loading = 'lazy';
+    button.append(image);
+    button.addEventListener('click', () => showPhoto(photo, button));
+    return button;
+}
+
+function renderDraftPhotos() {
+    $('photo-count').textContent = `${draftPhotos.length} / ${MAX_PHOTOS}`;
+    $('choose-photos').disabled = $('take-photo').disabled = photosBusy || saving || draftPhotos.length >= MAX_PHOTOS;
+    $('save-expense').disabled = photosBusy || saving;
+    const cards = draftPhotos.map((photo, index) => {
+        const card = element('div', 'photo-card');
+        const remove = element('button', 'photo-remove', '삭제');
+        remove.type = 'button';
+        remove.disabled = photosBusy || saving;
+        remove.setAttribute('aria-label', `사진 ${index + 1} 삭제`);
+        remove.addEventListener('click', () => {
+            draftPhotos = draftPhotos.filter(item => item.id !== photo.id);
+            photosChanged = true;
+            renderDraftPhotos();
+            $('choose-photos').focus();
+        });
+        card.append(photoButton(photo, index + 1), remove);
+        return card;
+    });
+    $('photo-previews').replaceChildren(...cards);
+}
+
+async function addPhotos(input) {
+    const files = [...input.files];
+    input.value = '';
+    if (!files.length || photosBusy || saving) return;
+    $('photo-error').hidden = true;
+    if (draftPhotos.length + files.length > MAX_PHOTOS) {
+        $('photo-error').textContent = `사진은 최대 ${MAX_PHOTOS}장까지 추가할 수 있어요. 남은 ${MAX_PHOTOS - draftPhotos.length}장 이내로 선택해 주세요.`;
+        $('photo-error').hidden = false;
+        return;
+    }
+    const session = formSession;
+    photosBusy = true;
+    $('photo-status').textContent = '사진을 준비하고 있어요…';
+    renderDraftPhotos();
+    try {
+        const prepared = [];
+        for (const file of files) prepared.push(await preparePhoto(file));
+        if (session !== formSession) return;
+        draftPhotos = [...draftPhotos, ...prepared];
+        photosChanged = true;
+    } catch (error) {
+        if (session !== formSession) return;
+        $('photo-error').textContent = error.message;
+        $('photo-error').hidden = false;
+    } finally {
+        if (session === formSession) {
+            photosBusy = false;
+            $('photo-status').textContent = '';
+            renderDraftPhotos();
+        }
+    }
+}
+
+$('choose-photos').addEventListener('click', () => $('expense-photos').click());
+$('take-photo').addEventListener('click', () => $('expense-camera').click());
+for (const id of ['expense-photos', 'expense-camera']) $(id).addEventListener('change', event => void addPhotos(event.target));
+$('close-photo').addEventListener('click', () => $('photo-dialog').close());
+$('photo-dialog').addEventListener('close', () => {
+    $('photo-full').removeAttribute('src');
+    if (photoSource?.isConnected) photoSource.focus({ preventScroll: true });
+});
 
 function element(tag, className, text) {
     const node = document.createElement(tag);
@@ -139,6 +231,14 @@ function render() {
                     actions.append(edit, remove);
                     item.append(row, actions);
                     content.append(item);
+                    // Read only local images; remote expense changes never erase them.
+                    void readPhotos(entry.id).then(photos => {
+                        if (!item.isConnected || !photos.length) return;
+                        const gallery = element('div', 'photo-grid expense-photos');
+                        gallery.setAttribute('aria-label', `${entry.merchant} 첨부 사진`);
+                        photos.forEach((photo, index) => gallery.append(photoButton(photo, index + 1)));
+                        item.insertBefore(gallery, actions);
+                    }).catch(() => {});
                 }
                 details.append(summary, content);
                 card.append(details);
@@ -158,8 +258,18 @@ function localDate(cityId) {
     return `${part('year')}-${part('month')}-${part('day')}`;
 }
 
-function openForm(cityId, entry = null, trigger = null) {
+async function openForm(cityId, entry = null, trigger = null) {
     form.reset();
+    const session = ++formSession;
+    draftPhotos = [];
+    originalPhotos = [];
+    photosChanged = false;
+    photosBusy = Boolean(entry);
+    saving = false;
+    $('expense-photos').disabled = $('expense-camera').disabled = false;
+    $('photo-error').hidden = true;
+    $('photo-status').textContent = entry ? '사진을 불러오는 중…' : '';
+    renderDraftPhotos();
     sourceButton = trigger;
     editingId = entry?.id || null;
     $('form-title').textContent = entry ? '지출 상세 · 수정' : '지출 추가';
@@ -178,6 +288,27 @@ function openForm(cityId, entry = null, trigger = null) {
     $('form-error').hidden = true;
     preview();
     dialog.showModal();
+    if (entry) {
+        try {
+            const photos = await readPhotos(entry.id);
+            if (session !== formSession) return;
+            originalPhotos = photos;
+            draftPhotos = [...photos];
+        } catch {
+            if (session !== formSession) return;
+            $('photo-error').textContent = '저장된 사진을 불러오지 못했어요. 창을 닫고 다시 열어 주세요. 지출 내용은 수정할 수 있어요.';
+            $('photo-error').hidden = false;
+            // Do not allow replacement of photos that could not be read.
+            $('expense-photos').disabled = $('expense-camera').disabled = true;
+        } finally {
+            if (session === formSession) {
+                photosBusy = false;
+                $('photo-status').textContent = '';
+                renderDraftPhotos();
+                if ($('expense-photos').disabled) $('choose-photos').disabled = $('take-photo').disabled = true;
+            }
+        }
+    }
 }
 
 function preview() {
@@ -200,8 +331,9 @@ function commit(entry) {
 
 function closeForm() { dialog.close(); }
 
-form.addEventListener('submit', event => {
+form.addEventListener('submit', async event => {
     event.preventDefault();
+    if (photosBusy || saving) return;
     if (!form.reportValidity()) return;
     try {
         const priceCents = parseMoney($('expense-price').value);
@@ -214,11 +346,33 @@ form.addEventListener('submit', event => {
         if (!merchant) throw new Error('사용처를 입력해 주세요.');
         if (!validDate(date)) throw new Error('올바른 날짜를 입력해 주세요.');
         if (editingId && (!state.records[editingId] || state.records[editingId].deleted)) throw new Error('다른 기기에서 삭제한 기록이에요. 창을 닫고 다시 확인해 주세요.');
-        commit({ id: editingId || crypto.randomUUID(), mutationId: crypto.randomUUID(), city: $('expense-city').value,
+        const entry = { id: editingId || crypto.randomUUID(), mutationId: crypto.randomUUID(), city: $('expense-city').value,
             category: $('expense-category').value, date, merchant, priceCents, tipCents,
-            note: $('expense-note').value.trim(), paymentMethod, deleted: false, updatedAt: new Date().toISOString() });
+            note: $('expense-note').value.trim(), paymentMethod, deleted: false, updatedAt: new Date().toISOString() };
+        saving = true;
+        // Prevent cancellation during the two-store save; otherwise a new form
+        // could reuse a draft while its photos are still being committed.
+        for (const id of ['close-dialog', 'cancel-expense', 'delete-expense']) $(id).disabled = true;
+        renderDraftPhotos();
+        if (photosChanged) {
+            try { await writePhotos(entry.id, draftPhotos); }
+            catch { throw new Error('사진을 저장하지 못했어요. 입력 내용은 유지되어 있어요. 기기의 저장 공간을 확인하고 다시 시도해 주세요.'); }
+        }
+        try { commit(entry); }
+        catch (error) {
+            if (photosChanged) {
+                try { await writePhotos(entry.id, originalPhotos); }
+                catch { throw new Error('지출 저장에 실패했어요. 사진 변경 일부가 저장되었을 수 있어요. 창을 닫기 전에 저장 공간을 확인하고 다시 저장해 주세요.'); }
+            }
+            throw error;
+        }
         closeForm();
     } catch (error) { reportFormError(error); }
+    finally {
+        saving = false;
+        for (const id of ['close-dialog', 'cancel-expense', 'delete-expense']) $(id).disabled = false;
+        renderDraftPhotos();
+    }
 });
 
 for (const button of document.querySelectorAll('[data-tip]')) button.addEventListener('click', () => {
@@ -234,10 +388,12 @@ $('expense-city').addEventListener('change', () => { if (!editingId) $('expense-
 $('add-expense').addEventListener('click', event => openForm('la', null, event.currentTarget));
 for (const id of ['close-dialog', 'cancel-expense']) $(id).addEventListener('click', closeForm);
 dialog.addEventListener('close', () => {
+    formSession++;
     const key = sourceButton?.dataset.focusKey;
     const target = sourceButton?.isConnected ? sourceButton : key ? document.querySelector(`[data-focus-key="${CSS.escape(key)}"]`) : null;
     (target || $('add-expense')).focus({ preventScroll: true });
 });
+dialog.addEventListener('cancel', event => { if (saving) event.preventDefault(); });
 function requestDelete(entry, trigger) {
     if (!entry || entry.deleted) return;
     deletingId = entry.id;
@@ -261,6 +417,7 @@ $('confirm-delete').addEventListener('click', () => {
         const entry = latest().records[deletingId];
         if (!entry) throw new Error('삭제할 기록을 찾을 수 없어요.');
         commit({ ...entry, deleted: true, mutationId: crypto.randomUUID(), updatedAt: new Date().toISOString() });
+        void writePhotos(entry.id, []).catch(() => {});
         $('delete-dialog').close();
         if (dialog.open && editingId === entry.id) closeForm();
     } catch (error) {
